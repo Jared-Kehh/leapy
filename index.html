@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leapy</title>
+<meta name="claude:search" content="Leapy is a word ladder puzzle game set on a pond: a frog leaps from lily pad to lily pad, changing one letter at a time to turn a start word into a goal word, such as POOR to RICH. Its Ripple Radar sends out rings from each word showing how many leaps remain on the shortest route. Includes puzzles, a daily and random puzzle, hints, undo, par scoring with stars, and a route comparison at the end. Similar to Doublets or word ladders.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b3a45;--deep:#072a33;--water:#0f5566;--ink:#f2fbf8;--soft:#a9d6d0;--pad:#62b85a;--padd:#3f8f3f;--lotus:#ff6f91;--sun:#ffd76a;--card:#0e4654}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.f{font-family:Fredoka,Nunito,system-ui,sans-serif}
+button,input,select{font:inherit}
+button{min-height:44px;border:0;border-radius:12px;padding:0 16px;cursor:pointer;font-weight:800;color:var(--deep);background:var(--soft)}
+button:focus-visible,input:focus-visible,select:focus-visible,.tile:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between;padding:20px max(4vw,16px) 8px;max-width:1240px;margin:0 auto}
+header h1{margin:0;font-size:clamp(36px,6vw,52px);line-height:1.05;font-weight:700;color:var(--ink)}
+header p{margin:2px 0 0;color:var(--soft)}
+.pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select{min-height:44px;border-radius:12px;border:2px solid var(--water);background:var(--deep);color:var(--ink);padding:0 10px;font-size:16px}
+</style>
+<header>
+  <div><h1>Leapy</h1><p>Change one letter per leap until you reach the lotus.</p></div>
+  <div class="pick">
+    <label for="puz" class="f" style="color:var(--soft)">Puzzle</label>
+    <select id="puz"></select>
+    <button id="rnd">New random</button>
+  </div>
+</header>
+
+<style>
+.pond{position:relative;max-width:1240px;margin:8px auto 0;padding:0 max(4vw,16px)}
+.water{position:relative;border-radius:28px;background:radial-gradient(120% 90% at 20% 0%,#1d7383,var(--water) 45%,var(--deep));padding:26px 18px 30px;overflow:hidden;min-height:260px}
+.water::before{content:"";position:absolute;inset:0;background:repeating-radial-gradient(ellipse at 80% 120%,transparent 0 38px,#ffffff0a 39px 41px);pointer-events:none}
+.goalline{position:relative;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;color:var(--soft);font-weight:700}
+.goalline b{color:var(--ink)}
+.trail{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px}
+.cell{position:relative;width:96px;height:104px;display:grid;place-items:center;flex:none}
+.cell svg.lp{position:absolute;inset:6px 4px 10px;width:88px;height:88px;filter:drop-shadow(0 7px 0 #04202888)}
+.cell .w{position:relative;margin-top:44px;font:600 17px/1 Fredoka,sans-serif;letter-spacing:.06em;color:#0d3318;background:#e7f7d9;padding:3px 7px;border-radius:8px}
+.cell.old svg.lp{opacity:.78}
+.cell.goal .w{background:#ffe1e8;color:#6b0f2a}
+.hop{color:#ffffff66;font-weight:800;font-size:20px;flex:none;width:14px;text-align:center}
+.gap{flex:none;display:grid;place-items:center;min-width:96px;height:72px;padding:0 12px;border:2px dashed #ffffff40;border-radius:40px;color:var(--soft);font-weight:800;text-align:center;line-height:1.2}
+.frog{position:absolute;left:50%;top:-4px;width:62px;margin-left:-31px;animation:land .45s ease-out}
+@keyframes land{0%{transform:translateY(-38px) scale(.9)}60%{transform:translateY(4px) scale(1.06,.92)}100%{transform:none}}
+.ring{position:absolute;left:50%;top:50%;border:2px solid #bff3ff;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{0%{opacity:.9}100%{opacity:.25}}
+.lotus{position:absolute;left:50%;top:2px;width:56px;margin-left:-28px}
+.cell.won .lotus{animation:land .6s ease-out}
+</style>
+<section class="pond">
+  <div class="water">
+    <div class="goalline f"><span>From <b id="sw"></b> to <b id="gw"></b></span><span>Par <b id="par"></b> · Leaps <b id="used">0</b></span></div>
+    <div class="trail" id="trail" aria-live="polite"></div>
+  </div>
+</section>
+
+<style>
+.play{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px}
+@media(max-width:760px){.play{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:22px;padding:20px}
+.card h2{margin:0 0 10px;font-size:22px;line-height:1.1}
+.tiles{display:flex;gap:8px;margin:4px 0 14px}
+.tile{width:56px;height:62px;border-radius:12px;border:0;background:#e7f7d9;color:#0d3318;font:700 30px/1 Fredoka,sans-serif;text-transform:uppercase;padding:0;display:grid;place-items:center}
+.tile.hint{background:var(--sun);animation:pulse 1s ease-in-out infinite alternate}
+form{display:flex;gap:8px;flex-wrap:wrap}
+#nx{flex:1 1 150px;min-height:52px;border-radius:12px;border:2px solid var(--water);background:var(--deep);color:var(--ink);font:600 24px/1 Fredoka,sans-serif;letter-spacing:.18em;text-transform:uppercase;padding:0 14px}
+#go{background:var(--pad);color:#0d3318;font-size:18px;min-height:52px;padding:0 22px}
+#msg{min-height:26px;margin:10px 0 0;font-weight:700;color:var(--sun)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.row button{background:var(--water);color:var(--ink)}
+.radar{display:flex;align-items:center;gap:16px}
+.dial{position:relative;width:110px;height:110px;flex:none;display:grid;place-items:center}
+.dial i{position:absolute;border:2px solid #bff3ff;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%)}
+.dial b{position:relative;font:700 40px/1 Fredoka,sans-serif}
+#rtxt{font-weight:700}
+#rsub{color:var(--soft);margin:4px 0 0}
+.sw{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--soft);font-weight:700}
+.sw input{width:22px;height:22px;accent-color:var(--pad)}
+.how{color:var(--soft);margin:14px 0 0;font-size:15px}
+</style>
+<section class="play">
+  <div class="card">
+    <h2 class="f">Your leap</h2>
+    <div class="tiles" id="tiles"></div>
+    <form id="fm" autocomplete="off">
+      <label for="nx" class="f" style="position:absolute;left:-9999px">Next word</label>
+      <input id="nx" maxlength="4" spellcheck="false" autocapitalize="off" inputmode="text">
+      <button id="go" type="submit">Leap</button>
+    </form>
+    <p id="msg" role="status"></p>
+    <div class="row">
+      <button id="undo" type="button">Undo</button>
+      <button id="hint" type="button">Hint</button>
+      <button id="give" type="button">Show route</button>
+      <button id="again" type="button">Restart</button>
+    </div>
+    <p class="how">Tap a letter to change it, or type the whole next word. Every leap must be a real word.</p>
+  </div>
+  <div class="card">
+    <h2 class="f">Ripple Radar</h2>
+    <div class="radar">
+      <div class="dial" id="dial"><b id="dn"></b></div>
+      <div><div id="rtxt"></div><p id="rsub"></p></div>
+    </div>
+    <label class="sw"><input type="checkbox" id="rad" checked> Radar on (turn off for hard mode)</label>
+    <p class="how">Each ring is one leap still needed on the shortest route from where your frog sits. Fewer rings means you're getting closer.</p>
+  </div>
+</section>
+
+<style>
+.dlg{position:fixed;inset:0;background:#031a20cc;display:none;place-items:center;padding:16px;z-index:5}
+.dlg.on{display:grid}
+.box{background:var(--card);border-radius:24px;padding:24px;max-width:560px;width:100%;border:2px solid var(--water)}
+.box h2{margin:0;font-size:34px;line-height:1.05}
+.stars{font-size:38px;color:var(--sun);letter-spacing:.1em;margin:6px 0}
+.route{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.route span{background:#e7f7d9;color:#0d3318;border-radius:8px;padding:2px 8px;font:600 16px Fredoka,sans-serif;letter-spacing:.05em}
+.route.g span{background:#ffe1e8;color:#6b0f2a}
+.lbl{color:var(--soft);font-weight:800;margin:0}
+.box .row button:first-child{background:var(--pad);color:#0d3318}
+</style>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="wt">
+  <div class="box">
+    <h2 class="f" id="wt"></h2>
+    <div class="stars" id="st"></div>
+    <p id="wsum"></p>
+    <p class="lbl">Your route</p><div class="route" id="r1"></div>
+    <p class="lbl">A shortest route</p><div class="route g" id="r2"></div>
+    <div class="row"><button id="next" type="button">Next puzzle</button><button id="close" type="button">Stay on the pond</button></div>
+  </div>
+</div>
+
+<script>
+{
+const W=new Set("abed abet able ably abut aced aces ache achy acid acme acne acre acts adds adze afar agar aged ages agog ague ahem ahoy aide aids ails aims airs airy ajar akin alas albs ales alga ally alms aloe also alto alum amen amid ammo amok amps anal anew ankh anon ante anti ants anus aped apes apex apps apse aqua arch arcs area ares aria arid arks arms army arts arty ashy asks asps atom atop auks aunt aura auto aver avid avow away awed awes awls awry axed axes axis axle axon ayes baas babe baby back bade bags bail bait bake bald bale ball balm band bane bang bani bank bans barb bard bare barf bark barn bars base bash bask bass bast bate bath bats baud bawl bays bead beak beam bean bear beat beau beck beds beef been beep beer bees beet begs bell belt bend bent berg berm best beta bets bevy bias bibs bide bids bier bike bile bilk bill bind bins bird bite bits blab blah bled blew blip blob bloc blog blot blow blue blur boar boas boat bobs bode body bogs boil bola bold bole boll bolt bomb bond bone bong bony boob book boom boon boor boos boot bops bore born bosh boss both bout bowl bows boys bozo brad brag bran bras brat bray bred brew brig brim brow buck buds buff bugs bulb bulk bull bump bums bung bunk buns bunt buoy burg burn burp burr burs bury bush buss bust busy buts butt buys buzz byes byte cabs cads cage cake calf call calm came camp cams cane cans cant cape caps card care carp cars cart case cash cask cast cats cave caws cede cell cent chap char chat chef chew chic chin chip chit chop chow chug chum cite city clad clam clan clap claw clay clef clew clip clit clod clog clop clot cloy club clue coal coat coax cobs cock coda code cods coed cogs coif coil coin coke cola cold cols colt coma comb come cone conk cons cook cool coon coop coos coot cope cops copy cord core cork corm corn cost cote cots coup cove cowl cows crab crag cram crap craw crew crib crop crow crud crux cube cubs cuds cued cues cuff cull cult cums cunt cups curb curd cure curl curs curt cusp cuss cute cuts cyst dabs dado dads daft dais dale dame damn damp dams dank dare dark darn dart dash data date daub dawn days daze dead deaf deal dean dear debs debt deck deed deem deep deer deft defy deli dell demo dens dent deny desk dewy dial dice dick died dies diet digs dill dime dims dine ding dins dint dips dire dirk dirt disc dish disk diva dive dock docs dodo doer does doff dogs dole doll dolt dome done dons doom door dope dork dorm dory dose dote doth dots dour dove down doze drab drag dram draw dray drew drip drop drub drug drum drys dual dubs duck duct dude duds duel dues duet duff duke dull duly dumb dump dune dung dunk duns duos dupe dusk dust duty dyed dyer dyes dyke each earl earn ears ease east easy eats eave ebbs echo ecru eddy edge edgy edit eels eggs egos eked ekes elks ells elms else emir emit emos emus ends envy epic eras ergo ergs errs espy etch euro even ever eves evil ewer ewes exam exec exes exit expo eyed eyes face fact fade fads fags fail fain fair fake fall fame fang fans fare farm fart fast fate fats faun fawn faze fear feat feds feed feel fees feet fell felt fend fens fern fest feta feud fiat fibs fief fife figs file fill film find fine fink fins fire firm firs fish fist fits five fizz flab flag flak flan flap flat flaw flax flay flea fled flee flew flex flip flit floe flog flop flow flub flue flux foal foam fobs foes fogs foil fold folk fond font food fool foot fops ford fore fork form fort foul four fowl foxy frat fray free fret frog from fuck fuel full fume fund funk furl furs fury fuse fuss futz fuzz gabs gads gaff gags gain gait gala gale gall gals game gamy gang gape gaps garb gash gasp gate gave gawk gays gaze gear geed geek gees geld gels gems gene gent germ gets gift gigs gild gill gilt gins gird girl girt gist give glad glee glen glib glob glop glow glue glum glut gnat gnaw gnus goad goal goat gobs gods goes gold golf gone gong good goof gook goon goop gore gory gosh gout gown grab grad gram grew grid grim grin grip grit grog grow grub guff gulf gull gulp gums gunk guns guru gush gust guts guys gyms gyps gyro hack haft hags hail hair hake hale half hall halo halt hams hand hang hank hard hare hark harm harp hart hash hasp hate hath hats haul have hawk haws hays haze hazy head heal heap hear heat heck heed heel heft heir held hell helm help hemp hems hens herb herd here hero hers hews hick hide hied hies high hike hill hilt hims hind hint hips hire hiss hits hive hoax hobo hobs hock hods hoed hoes hogs hold hole holy home hone honk hood hoof hook hoop hoot hope hops horn hose host hour hove howl hows hubs hued hues huff huge hugs hula hulk hull hump hums hung hunk hunt hurl hurt hush husk huts hymn hype hypo iamb ibex ibis iced ices icky icon idea ides idle idly idol iffy ilks ills imam imps inch info inks inky inns into ions iota iris irks iron isle isms itch item jabs jack jade jags jail jamb jams jape jars jaws jays jazz jeep jeer jeez jell jerk jest jets jibe jibs jigs jilt jinn jinx jive jobs jock jogs john join joke jolt josh jots jowl joys judo jugs jump junk jury just jute juts kale keel keen keep kegs kelp kens kept keys khan kick kids kill kiln kilo kilt kind king kink kiss kite kith kits kiwi knee knew knit knob knot know kook labs lace lack lacy lade lads lady lags laid lain lair lake lama lamb lame lamp lams land lane lank laps lard lark lash lass last late lath lats laud lava lawn laws lays laze lazy lead leaf leak lean leap leas leek leer lees left legs leis lend lens lent less lest lets levy lewd liar lice lick lids lied lief lien lies lieu life lift like lilt lily limb lime limn limo limp limy line link lint lion lips lira lire lisp list lite live load loaf loam loan lobe lobs loci lock loco lode loft loge logo logs loin loll lone long look loom loon loop loot lope lops lord lore lorn lose loss lost lots loud lout love lows luau lube luck lugs lull lump lung lure lurk lush lust lute lynx lyre mace made mads maid mail maim main make male mall malt mama mane mans many maps mare mark mars mart mash mask mass mast mate mats maul maws mayo maze mead meal mean meat meek meet megs meld melt meme memo mend menu mere mesa mesh mess mete mewl mews mica mice mien miff mike mild mile milf milk mill mils mime mind mine mini mink mint minx mire miss mist mite mitt mkay moan moat mobs mock mode mods mole moll monk mono mood moon moor moos moot mope mops more morn moss most mote moth move mows much muck muff mugs mule mull murk muse mush musk muss must mute mutt myth nabs nags nail name nape naps narc nark nary nave navy nays near neat neck need neon nerd nest nets news newt next nibs nice nick nigh nine nips nits node nods noel noes none nook noon nope norm nose nosh nosy note noun nous nova nubs nude nuke null numb nuns nuts oafs oaks oars oath oats obey obit oboe odds odes offs ogle ogre ohms oils oily oink okra oleo omen omit once ones only onto onus onyx oops ooze opal open opts opus oral orbs orcs ores orgy ouch ours oust outs oval oven over ovum owed owes owls owns oxen pace pack pact pads page paid pail pain pair pale pall palm pals pane pang pans pant papa paps pare park pars part pass past pate path pats pave pawl pawn paws pays peak peal pear peas peat peck pecs peed peek peel peep peer pees pegs pelt pens pent peon peps perk perm pert peso pest pets pews pica pick pied pier pies pigs pike pile pill pimp pine ping pink pins pint pipe pips piss pita pith pits pity plan play plea plod plop plot ploy plug plum plus pock pods poem poet poke poky pole poll polo pols pomp pond pone pony pooh pool poop poor pope pops pore pork porn port pose posh post posy pots pour pout pram pray prep prey prig prim prod prof prom prop pros prow psst pubs puck puff pugs puke pull pulp puma pump punk puns punt puny pupa pups pure purl purr push puss puts putt pwns pyre quad quay quid quip quit quiz race rack racy raft raga rage rags raid rail rain rake ramp rams rang rank rant rape raps rapt rare rash rasp rate rats rave rays raze razz read real ream reap rear redo reds reed reef reek reel refs rein rely rend rent reps rest revs rhea ribs rice rich rick ride rids rife riff rift rigs rile rill rime rims rind ring rink riot ripe rips rise risk rite road roam roan roar robe robs rock rode rods roes roil role roll romp rood roof rook room root rope rose rosy rote rots rout rove rows rube rubs ruby rude rued rues ruff rugs ruin rule rump rums rune rung runs runt ruse rush rusk rust ruts sack sacs safe saga sage sago sags said sail sake sale salt same sand sane sang sank sans saps sari sash sass sate save saws says scab scad scam scan scar scat scow scud scum seal seam sear seas seat secs sect seed seek seem seen seep seer sees self sell semi send sent sere serf sets sewn sews sexy shad shag shah sham shed shes shim shin ship shit shod shoe shoo shop shot show shun shut sick sics side sift sigh sign silk sill silo silt sims sine sing sink sins sips sire sirs site sits size skew skid skim skin skip skis skit slab slag slam slap slat slaw slay sled slew slid slim slip slit slob sloe slog slop slot slow slue slug slum slur slut smog smug smut snag snap snip snit snob snot snow snub snug soak soap soar sobs sock soda sods sofa soft soil sold sole solo sols some song sons soon soot sops sore sort sots soul soup sour sown sows spam span spar spas spat spay spec sped spew spin spit spot spry spud spun spur stab stag star stay stem step stew stir stop stow stub stud stun subs such suck suds sued sues suet suit sulk sumo sump sums sung sunk suns sups sure surf swab swag swam swan swap swat sway swig swim swum sync tabs tack taco tact tads tags tail take talc tale talk tall tame tamp tams tang tank tans tape taps tare taro tarp tars tart task tats taut taxi teak teal team tear teas teat teed teem teen tees tell temp tend tens tent term tern test text than that thaw thee them then they thin this thou thru thud thug thus tick tics tide tidy tied tier ties tiff tile till tilt time tine ting tins tint tiny tips tire tits toad toed toes tofu toga togs toil toke told toll tomb tome toms tone tong tons tony took tool toot tops tore torn tors tort toss tote tots tour tout town tows toys tram trap tray tree trek trig trim trio trip trod trot troy true tuba tube tubs tuck tuft tugs tuna tune tuns turd turf turn tush tusk tutu twee twig twin twit twos tyke type typo tyro ugly ulna umps undo unit unto upon urea urge uric urns used user uses vain vale vamp vane vans vape vary vase vast vats veal veep veer veil vein veld vend vent verb very vest veto vets vial vibe vice vied vies view vile vine viol visa vise viva void vole volt vote vows wack wade wadi wads waft wage wags waif wail wait wake wale walk wall wand wane want ward ware warm warn warp wars wart wary wash wasp watt wave wavy waxy ways weak weal wean wear webs weds weed week weep weer wees weft weir weld well welt wend wens went wept were west wets wham what when whet whew whey whim whip whit whoa whom whys wick wide wife wigs wiki wild wile will wilt wily wimp wind wine wing wink wino wins wipe wire wiry wise wish wisp wist with wits wive woes woke woks wolf womb wont wood woof wool woos word wore work worm worn wove wows wrap wren writ wuss yaks yams yank yaps yard yarn yawl yawn yaws yeah year yeas yell yelp yens yeps yest yeti yews yips yoga yogi yoke yolk yore your yous yowl yuck yuks yule yups zany zaps zeal zebu zeds zero zest zeta zinc zing zips zits zone zoom zoos".split(" "));
+const C="abet able ably aced aces ache acid acne acre acts adds afar aged ages ahoy aide aids ails aims airs airy ajar akin alas ales alga ally alms also alto amen amid amok amps anal anew anon ants anus aped apes apex arch arcs area ares aria arid arks arms army arts asks atom aunt aura auto avid avow away awed awes awry axed axes axis axle ayes babe baby back bade bags bail bait bake bald bale ball balm band bang bani bank bans barb bard bare bark barn bars base bash bask bass bath bats baud bawl bays bead beak beam bean bear beat beds beef been beer bees beet begs bell belt bend bent best beta bets bias bibs bide bids bike bile bill bind bins bird bite bits blab bled blew blip blob bloc blog blot blow blue blur boar boas boat bobs bode body bogs boil bold bolt bomb bond bone bony book boom boon boor boos boot bore born boss both bout bowl bows boys brag bran bras brat bray bred brew brim brow buck buds buff bugs bulb bulk bull bump bums bung bunk buns buoy burn burp burr bury bush buss bust busy buts butt buys buzz byes byte cabs cage cake calf call calm came camp cane cans cant cape caps card care carp cars cart case cash cask cast cats cave caws cede cell cent chap char chat chef chew chic chin chip chop chow chug chum cite city clad clam clan clap claw clay clef clip clod clog clot club clue coal coat coax cobs cock code cods cogs coil coin coke cold colt coma comb come cone cons cook cool coop coos cope cops copy cord core cork corn cost cots coup cove cows crab crag cram crap crew crib crop crow crux cube cubs cued cues cuff cull cult cums cups curb curd cure curl curt cute cuts cyst dabs dads daft dais dame damn damp dams dank dare dark darn dart dash data date daub dawn days daze dead deaf deal dean dear debt deck deed deem deep deer deft defy deli dens dent deny desk dial dice died dies diet digs dill dime dims dine dins dips dire dirt disc dish disk dive dock dodo doer does dogs dole doll dome done dons doom door dope dose dote dots dour dove down doze drab drag draw drew drip drop drug drum drys dual dubs duck duct dude duds duel dues duet duff duke dull duly dumb dump dune dung dunk dupe dusk dust duty dyed dyes each earl earn ears ease east easy eats eave ebbs echo eddy edge edgy edit eels eggs egos eked ekes elks elms else emir emit ends envy epic eras ergo errs etch even ever eves evil ewes exam exit eyed eyes face fact fade fads fail fair fake fall fame fang fans fare farm fast fate fats fawn faze fear feat feds feed feel fees feet fell felt fend fern feud fibs figs file fill film find fine fins fire firm firs fish fist fits five fizz flag flak flap flat flaw flea fled flee flew flex flip flit flog flop flow flue flux foal foam foes fogs foil fold folk fond font food fool foot ford fore fork form fort foul four fowl foxy fray free fret frog from fuel full fume fund furl furs fury fuse fuss fuzz gabs gags gain gait gala gale gall gals game gang gape gaps garb gash gasp gate gave gawk gays gaze gear geed gees geld gems gene gent germ gets gift gigs gild gill gilt gins girl gist give glad glee glen glib glow glue glum glut gnat gnaw gnus goad goal goat gobs gods goes gold golf gone gong good goof goon gore gory gosh gout gown grab gram grew grid grim grin grip grit grow grub gulf gull gulp gums guns guru gush gust guts guys gyms hack hags hail hair hale half hall halo halt hams hand hang hard hare hark harm harp hart hash hate hats haul have hawk hays haze hazy head heal heap hear heat heed heel heir held hell helm help hemp hems hens herb herd here hero hers hews hick hide high hike hill hilt hims hind hint hips hire hiss hits hive hoax hobo hock hoed hoes hogs hold hole holy home hone honk hood hoof hook hoop hoot hope hops horn hose host hour hove howl hows hubs hued hues huff huge hugs hulk hull hump hums hung hunk hunt hurl hurt hush husk huts hymn iced ices icon idea idle idly idol ills imps inch info inks inky inns into ions iota iris irks iron isle itch item jabs jack jade jail jamb jams jars jaws jays jazz jeer jell jerk jest jets jibe jigs jilt jinx jobs jogs join joke jolt jots joys judo jugs jump junk jury just jute juts keel keen keep kegs kelp kept keys kick kids kill kiln kilo kilt kind king kink kiss kite kits kiwi knee knew knit knob knot know labs lace lack lacy lade lads lady lags laid lain lair lake lamb lame lamp land lane laps lard lark lash lass last late lath laud lava lawn laws lays lazy lead leaf leak lean leap leek leer left legs lend lens lent less lest lets levy lewd liar lice lick lids lied lies lieu life lift like lilt lily limb lime limp line link lint lion lips lisp list live load loaf loam loan lobe lobs lock loft logo logs loin loll lone long look loom loon loop loot lope lops lord lore lose loss lost lots loud love lows luck lugs lull lump lung lure lurk lush lust lute lyre mace made mads maid mail maim main make male mall malt mama mane mans many maps mare mark mars mart mash mask mass mast mate mats maul maze meal mean meat meek meet melt memo mend menu mere mesh mess mete mews mice mien mike mild mile milk mill mime mind mine mink mint mire miss mist mite mitt moan moat mobs mock mode mole monk mood moon moor moos moot mope mops more morn moss most moth move mows much muck muff mugs mule mull muse mush musk muss must mute mutt myth nabs nags nail name nape naps navy nays near neat neck need neon nest nets news newt next nice nick nigh nine nips nits node nods noes none nook noon norm nose nosy note noun nova nude null numb nuns nuts oafs oaks oars oath obey oboe odds odes offs ogle ogre ohms oils oily okra omen omit once ones only onto onus ooze opal open opts opus oral ores orgy ouch ours oust outs oval oven over ovum owed owes owls owns oxen pace pack pact pads page paid pail pain pair pale pall palm pals pane pang pans pant papa pare park pars part pass past pate path pats pave pawn paws pays peak peal pear peas peat peck peek peel peep peer pegs pelt pens peon peps perk pert pest pets pews pick pier pies pigs pike pile pill pine pink pins pint pipe pits pity plan play plea plod plop plot ploy plug plum plus pods poem poet poke poky pole poll polo pomp pond pony pool poop poor pope pops pore pork port pose post posy pots pour pout pram pray prey prim prod prom prop pros prow puck puff puke pull pulp puma pump punk puns punt puny pups pure purr push puss puts putt pyre quay quip quit quiz race rack racy raft rage rags raid rail rain rake ramp rams rang rank rant rape raps rapt rare rash rasp rate rats rave rays raze read real ream reap rear redo reds reed reef reek reel rein rely rend rent rest revs ribs rice rich ride rids rife rift rigs rile rims rind ring rink riot ripe rips rise risk rite road roam roar robe robs rock rode rods roes role roll romp roof rook room root rope rose rosy rote rots rout rows rubs ruby rude rued rues ruff rugs ruin rule rump rums rune rung runs runt ruse rush rust ruts sack sacs safe saga sage sags said sail sake sale salt same sand sane sang sank saps sari sash save saws says scab scan scar scum seal seam sear seas seat sect seed seek seem seen seep seer sees self sell send sent sets sewn sews sexy sham shed shes shin ship shod shoe shoo shop shot show shun shut sick sics side sift sigh sign silk sill silo silt sine sing sink sins sips sire sirs site sits size skew skid skim skin skip skis skit slab slag slam slap slat slay sled slew slid slim slip slit slob slog slop slot slow slug slum slur slut smog smug smut snag snap snip snob snot snow snub snug soak soap soar sobs sock soda sods sofa soft soil sold sole solo some song sons soon soot sops sore sort soul soup sour sown sows span spar spas spat spay sped spew spin spit spot spry spud spun spur stab stag star stay stem step stew stir stop stow stub stud stun subs such suck suds sued sues suit sulk sums sung sunk suns sure surf swab swam swan swap swat sway swig swim swum tabs tack taco tact tags tail take talc tale talk tall tame tang tank tans tape taps tars tart task taut taxi teak team tear teas teat teed teem teen tees tell tend tens tent term test text than that thaw thee them then they thin this thou thud thug thus tick tide tidy tied tier ties tiff tile till tilt time ting tins tint tiny tips tire tits toad toed toes toga toil told toll tomb tome tone tong tons took tool toot tops tore torn toss tote tots tour tout town tows toys trap tray tree trek trim trio trip trod trot true tuba tube tubs tuck tuft tugs tuna tune turf turn tusk twee twig twin twos type ugly undo unit unto upon urge urns used user uses vain vane vans vary vase vast vats veal veer veil vein vend vent verb very vest veto vets vial vice vied vies view vile vine visa vise void volt vote vows wade wads waft wage wags waif wail wait wake walk wall wand wane want ward warm warn warp wars wart wary wash wasp watt wave wavy waxy ways weak wean wear webs weds weed week weep weer wees weld well welt went wept were west wets what when whet whew whim whip whoa whom whys wick wide wife wigs wild will wilt wily wind wine wing wink wins wipe wire wiry wise wish wisp wist with wits wive woes woke woks wolf womb wont wood woof wool woos word wore work worm worn wove wows wrap wren writ yaks yams yank yaps yard yarn yawn year yell yelp yens yeti yews yoga yoke yolk your yous yowl yuck zany zeal zero zest zeta zinc zips zone zoom zoos".split(" ").filter(w=>W.has(w));
+const P=[["poor","rich"],["cold","warm"],["lead","gold"],["hate","love"],["wild","tame"],["lose","find"],["fish","bird"],["seed","tree"],["head","tail"],["moon","star"],["word","game"],["slow","fast"],["sink","swim"],["frog","pond"]];
+const $=id=>document.getElementById(id);
+const U=w=>w.toUpperCase();
+const nb=w=>{const r=[];for(let i=0;i<4;i++)for(let c=97;c<123;c++){const x=w.slice(0,i)+String.fromCharCode(c)+w.slice(i+1);if(x!==w&&W.has(x))r.push(x)}return r};
+const dists=g=>{const d=new Map([[g,0]]);let q=[g];while(q.length){const n=[];for(const w of q)for(const y of nb(w))if(!d.has(y)){d.set(y,d.get(w)+1);n.push(y)}q=n}return d};
+const diff=(a,b)=>{let n=0,i=-1;for(let k=0;k<4;k++)if(a[k]!==b[k]){n++;i=k}return n===1?i:-1};
+
+const pad=`<svg class="lp" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="pg" cx=".35" cy=".3"><stop offset="0" stop-color="#8fd67a"/><stop offset="1" stop-color="#3f8f3f"/></radialGradient></defs><path d="M50 50 L96 43 A46 46 0 1 0 96 58 Z" fill="url(#pg)"/><path d="M50 50 L14 30 M50 50 L10 62 M50 50 L40 92 M50 50 L44 8 M50 50 L78 88 M50 50 L80 14" stroke="#b8eba0" stroke-width="1.6" opacity=".55"/></svg>`;
+const frog=`<svg class="frog" viewBox="0 0 80 64" aria-label="Frog"><ellipse cx="40" cy="58" rx="30" ry="5" fill="#04202866"/><ellipse cx="16" cy="52" rx="13" ry="7" fill="#2f8a3a"/><ellipse cx="64" cy="52" rx="13" ry="7" fill="#2f8a3a"/><ellipse cx="40" cy="38" rx="27" ry="21" fill="#45b04f"/><ellipse cx="40" cy="45" rx="17" ry="11" fill="#c8f0a8"/><circle cx="25" cy="18" r="11" fill="#45b04f"/><circle cx="55" cy="18" r="11" fill="#45b04f"/><circle cx="25" cy="17" r="7" fill="#fff"/><circle cx="55" cy="17" r="7" fill="#fff"/><circle cx="27" cy="18" r="3.6" fill="#10240f"/><circle cx="57" cy="18" r="3.6" fill="#10240f"/><path d="M27 33 Q40 42 53 33" stroke="#10240f" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="20" cy="31" r="3" fill="#ff9fb3" opacity=".7"/><circle cx="60" cy="31" r="3" fill="#ff9fb3" opacity=".7"/></svg>`;
+const lotus=`<svg class="lotus" viewBox="0 0 60 44" aria-hidden="true"><path d="M30 40 C14 34 8 22 10 12 C20 16 27 26 30 40Z" fill="#ff8aa6"/><path d="M30 40 C46 34 52 22 50 12 C40 16 33 26 30 40Z" fill="#ff8aa6"/><path d="M30 40 C22 28 22 12 30 2 C38 12 38 28 30 40Z" fill="#ff6f91"/><path d="M30 40 C18 34 16 26 18 22 C24 26 28 32 30 40Z M30 40 C42 34 44 26 42 22 C36 26 32 32 30 40Z" fill="#ffc2d1"/><circle cx="30" cy="34" r="3" fill="#ffd76a"/></svg>`;
+
+let S,D,sel=0,hintLvl=0,lastD=null;
+const today=()=>{const t=new Date();return t.getFullYear()*10000+(t.getMonth()+1)*100+t.getDate()};
+const rng=s=>()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
+function randomPuzzle(r){for(let t=0;t<200;t++){const g=C[Math.floor(r()*C.length)];const d=dists(g);const ok=C.filter(w=>{const k=d.get(w);return k>=4&&k<=6});if(ok.length)return[ok[Math.floor(r()*ok.length)],g]}return P[0]}
+
+function start(st){
+  const s=st&&st.start&&W.has(st.start)?st:null;
+  const sv=(()=>{try{return localStorage.getItem("leapy-radar")}catch(e){return null}})();
+  S=s||{start:"poor",goal:"rich",path:["poor"],hints:0,label:"p0",radar:sv!=="off"};
+  $("rad").checked=S.radar;
+  buildSelect();load(S.start,S.goal,S.label,s?S.path:null);
+}
+function buildSelect(){
+  $("puz").innerHTML=`<option value="daily">Daily puzzle</option>`+P.map((p,i)=>`<option value="p${i}">${U(p[0])} to ${U(p[1])}</option>`).join("")+`<option value="random">Random</option>`;
+}
+function load(a,b,label,path){
+  S.start=a;S.goal=b;S.label=label;S.path=path||[a];S.hints=path?S.hints:0;
+  D=dists(b);hintLvl=0;lastD=null;
+  $("puz").value=[...$("puz").options].some(o=>o.value===label)?label:"random";
+  $("sw").textContent=U(a);$("gw").textContent=U(b);$("par").textContent=D.get(a);
+  $("dlg").classList.remove("on");say("");render();
+}
+const cur=()=>S.path[S.path.length-1];
+function rings(n){let h="";for(let k=0;k<Math.min(n,6);k++)h+=`<i class="ring" style="width:${92+k*22}px;height:${92+k*22}px;animation-delay:${k*.2}s"></i>`;return h}
+function render(){
+  const c=cur(),d=D.get(c),won=c===S.goal;
+  $("used").textContent=S.path.length-1;
+  let h="";
+  S.path.forEach((w,i)=>{const last=i===S.path.length-1;
+    if(i)h+=`<span class="hop" aria-hidden="true">›</span>`;
+    if(won&&last)return;
+    h+=`<div class="cell${last?"":" old"}">${last&&S.radar&&d!=null?rings(d):""}${pad}${last?frog:""}<span class="w">${U(w)}</span></div>`;});
+  if(!won)h+=`<div class="gap">${S.radar?(d==null?"no route":d+" leap"+(d===1?"":"s")):"? leaps"}</div><span class="hop" aria-hidden="true">›</span>`;
+  h+=`<div class="cell goal${won?" won":""}">${pad}${won?frog:lotus}<span class="w">${U(S.goal)}</span></div>`;
+  $("trail").innerHTML=h;
+  $("tiles").innerHTML=[...c].map((l,i)=>`<button type="button" class="tile${hintLvl&&i===hintIdx()?" hint":""}" data-i="${i}" aria-label="Change letter ${i+1}, ${U(l)}">${l}</button>`).join("");
+  $("nx").value="";$("nx").placeholder=U(c);
+  radar(d,won);
+  $("undo").disabled=S.path.length<2;
+  window.claude?.hot?.snapshot?.(()=>S);
+}
+function radar(d,won){
+  const on=S.radar;
+  $("dial").innerHTML=(on&&d!=null?[...Array(Math.min(d,6))].map((_,k)=>`<i style="width:${34+k*15}px;height:${34+k*15}px;opacity:${1-k*.12}"></i>`).join(""):"")+`<b id="dn">${on?(d==null?"–":d):"?"}</b>`;
+  let t,sub="";
+  if(won){t="You reached the lotus!";}
+  else if(!on){t="Radar is off.";sub="You're leaping blind. Good luck!";}
+  else if(d==null){t="Dead end: no route from here.";sub="Undo and try another leap.";}
+  else{t=`${d} leap${d===1?"":"s"} to go`;
+    if(lastD==null)sub="Make your first leap.";
+    else if(d<lastD)sub="Warmer! That leap brought you closer.";
+    else if(d>lastD)sub="Colder. That leap took you further away.";
+    else sub="Sideways. Same distance as before.";}
+  $("rtxt").textContent=t;$("rsub").textContent=sub;
+}
+function say(m){$("msg").textContent=m}
+function hintIdx(){const c=cur(),d=D.get(c);const n=nb(c).find(x=>D.get(x)===d-1&&!S.path.includes(x))||nb(c).find(x=>D.get(x)===d-1);return n?diff(c,n):-1}
+function hintWord(){const c=cur(),d=D.get(c);return nb(c).find(x=>D.get(x)===d-1&&!S.path.includes(x))||nb(c).find(x=>D.get(x)===d-1)}
+function leap(raw){
+  const w=raw.trim().toLowerCase(),c=cur();
+  if(c===S.goal)return;
+  if(!/^[a-z]{4}$/.test(w))return say("Words in Leapy have 4 letters.");
+  if(w===c)return say("Change one letter to leap.");
+  if(diff(c,w)<0)return say("Change exactly one letter per leap.");
+  if(!W.has(w))return say(`${U(w)} isn't in Leapy's word list.`);
+  if(S.path.includes(w))return say(`You've already landed on ${U(w)}.`);
+  lastD=D.get(c);S.path.push(w);hintLvl=0;say("");render();
+  if(w===S.goal)win();
+}
+function route(a){const r=[a];let x=a;while(x!==S.goal){x=nb(x).find(y=>D.get(y)===D.get(x)-1);r.push(x)}return r}
+function win(){
+  const n=S.path.length-1,par=D.get(S.start),over=n-par;
+  const stars=Math.max(1,3-Math.ceil(over/2)-(S.hints>1?1:0));
+  $("wt").textContent=over===0?"Perfect leaping!":"You made it!";
+  $("st").textContent="★".repeat(stars)+"☆".repeat(3-stars);
+  $("wsum").textContent=`${U(S.start)} to ${U(S.goal)} in ${n} leap${n===1?"":"s"}. Par is ${par}.${S.hints?` You used ${S.hints} hint${S.hints===1?"":"s"}.`:""}`;
+  $("r1").innerHTML=S.path.map(w=>`<span>${U(w)}</span>`).join("");
+  $("r2").innerHTML=route(S.start).map(w=>`<span>${U(w)}</span>`).join("");
+  $("dlg").classList.add("on");$("next").focus();
+}
+$("fm").addEventListener("submit",e=>{e.preventDefault();leap($("nx").value)});
+$("tiles").addEventListener("click",e=>{const b=e.target.closest(".tile");if(!b)return;sel=+b.dataset.i;const i=$("nx");i.value=U(cur());i.focus();i.setSelectionRange(sel,sel+1)});
+$("undo").addEventListener("click",()=>{if(S.path.length<2)return;S.path.pop();lastD=S.path.length>1?D.get(S.path[S.path.length-2]):null;hintLvl=0;say("");render()});
+$("again").addEventListener("click",()=>{S.path=[S.start];S.hints=0;hintLvl=0;lastD=null;say("");render()});
+$("hint").addEventListener("click",()=>{const c=cur();if(c===S.goal)return;if(D.get(c)==null)return say("No route from here. Undo first.");
+  S.hints++;hintLvl++;const w=hintWord();render();
+  say(hintLvl>1?`Leap to ${U(w)}.`:`Try changing letter ${hintIdx()+1}. Tap Hint again for the word.`)});
+$("give").addEventListener("click",()=>{const c=cur();if(c===S.goal||D.get(c)==null)return;say("Shortest route from here: "+route(c).map(U).join(" › "))});
+$("rad").addEventListener("change",e=>{S.radar=e.target.checked;try{localStorage.setItem("leapy-radar",S.radar?"on":"off")}catch(x){}render()});
+$("puz").addEventListener("change",e=>{const v=e.target.value;
+  if(v==="daily"){const p=randomPuzzle(rng(today()));load(p[0],p[1],"daily")}
+  else if(v==="random"){const p=randomPuzzle(Math.random);load(p[0],p[1],"random")}
+  else{const p=P[+v.slice(1)];load(p[0],p[1],v)}});
+$("rnd").addEventListener("click",()=>{const p=randomPuzzle(Math.random);load(p[0],p[1],"random")});
+$("next").addEventListener("click",()=>{const i=P.findIndex((p,k)=>"p"+k===S.label);if(i>=0&&i<P.length-1){load(P[i+1][0],P[i+1][1],"p"+(i+1))}else{const p=randomPuzzle(Math.random);load(p[0],p[1],"random")}});
+$("close").addEventListener("click",()=>$("dlg").classList.remove("on"));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("dlg").classList.remove("on")});
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

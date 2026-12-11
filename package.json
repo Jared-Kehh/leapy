@@ -1,0 +1,16 @@
+{
+  "name": "leapy",
+  "version": "1.0.0",
+  "description": "Leapy, a word ladder game",
+  "scripts": {
+    "build": "node gen.js && node build.js",
+    "test": "node check.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "wordlist-english": "^1.2.1"
+  },
+  "private": true
+}

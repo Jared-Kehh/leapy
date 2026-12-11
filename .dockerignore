@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+dist
+aws
+index.html
+words.txt
+common.txt
+*.md
+Dockerfile
+compose.yaml

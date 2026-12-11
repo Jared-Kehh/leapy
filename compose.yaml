@@ -1,0 +1,11 @@
+# Run Leapy locally: docker compose up --build   then open http://localhost:8080
+services:
+  leapy:
+    build: .
+    image: leapy:local
+    ports:
+      - "8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped

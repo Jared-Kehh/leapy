@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leapy</title>
+  <meta name="description" content="Leapy is a word ladder game. Change one letter per leap to turn the start word into the goal word.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+
+  <!-- type="module" lets the JS files import each other. It also waits for the page to load. -->
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+
+  <!-- Title and puzzle picker -->
+  <header class="site-header">
+    <div>
+      <h1>Leapy</h1>
+      <p class="tagline">Change one letter per leap until you reach the lotus.</p>
+    </div>
+    <div class="puzzle-picker">
+      <label for="puzzle-select" class="picker-label">Puzzle</label>
+      <select id="puzzle-select"></select>
+      <button id="random-button" type="button">New random</button>
+    </div>
+  </header>
+
+  <!-- The pond: start word, your leaps, and the goal -->
+  <section class="pond">
+    <div class="water">
+      <div class="status-line">
+        <span>From <b id="start-word"></b> to <b id="goal-word"></b></span>
+        <span>Par <b id="par"></b> · Leaps <b id="leaps-used">0</b></span>
+      </div>
+      <div class="trail" id="trail" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="play-area">
+
+    <!-- Where the player types the next word -->
+    <div class="card">
+      <h2>Your leap</h2>
+      <div class="tiles" id="tiles"></div>
+      <form id="leap-form" autocomplete="off">
+        <label for="next-word" class="visually-hidden">Next word</label>
+        <input id="next-word" maxlength="4" spellcheck="false" autocapitalize="off">
+        <button id="leap-button" type="submit">Leap</button>
+      </form>
+      <p id="message" role="status"></p>
+      <div class="button-row">
+        <button id="undo-button" type="button">Undo</button>
+        <button id="hint-button" type="button">Hint</button>
+        <button id="route-button" type="button">Show route</button>
+        <button id="restart-button" type="button">Restart</button>
+      </div>
+      <p class="help">Tap a letter to change it, or type the whole next word. Every leap must be a real word.</p>
+    </div>
+
+    <!-- Ripple Radar: how many leaps are left -->
+    <div class="card">
+      <h2>Ripple Radar</h2>
+      <div class="radar">
+        <div class="dial" id="dial"></div>
+        <div>
+          <div id="radar-title" class="radar-title"></div>
+          <p id="radar-detail" class="radar-detail"></p>
+        </div>
+      </div>
+      <label class="radar-switch">
+        <input type="checkbox" id="radar-toggle" checked>
+        Radar on (turn off for hard mode)
+      </label>
+      <p class="help">Each ring is one leap still needed on the shortest route from where your frog sits. Fewer rings means you're getting closer.</p>
+    </div>
+
+  </section>
+
+  <!-- Shown when the puzzle is solved -->
+  <div class="win-dialog" id="win-dialog" role="dialog" aria-modal="true" aria-labelledby="win-title">
+    <div class="win-box">
+      <h2 id="win-title"></h2>
+      <div class="stars" id="win-stars"></div>
+      <p id="win-summary"></p>
+      <p class="route-label">Your route</p>
+      <div class="route" id="your-route"></div>
+      <p class="route-label">A shortest route</p>
+      <div class="route route-best" id="best-route"></div>
+      <div class="button-row">
+        <button id="next-button" type="button" class="primary">Next puzzle</button>
+        <button id="close-button" type="button">Stay on the pond</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

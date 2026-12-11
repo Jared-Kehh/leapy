@@ -1,11 +1,7 @@
+# Only package.json, scripts/, src/ and nginx.conf go into the image.
 .git
 .github
 node_modules
-dist
-aws
-index.html
-words.txt
-common.txt
 *.md
 Dockerfile
 compose.yaml

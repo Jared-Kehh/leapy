@@ -34,7 +34,7 @@ jobs:
       - uses: docker/setup-buildx-action@v3
 
       # 1. Build for this machine and load it into Docker, so it can be test-run.
-      #    The Dockerfile also runs `npm test`, so a failing test fails here.
+      #    The Dockerfile runs `npm test` (scripts/check.js), so a failing test fails here.
       - name: Build test image
         uses: docker/build-push-action@v6
         with:
@@ -56,6 +56,9 @@ jobs:
           curl -fsS http://localhost:8080/healthz | grep -qx ok
           curl -fsS http://localhost:8080/ | grep -q "<title>Leapy</title>"
           curl -fsS http://localhost:8080/some/other/path | grep -q "<title>Leapy</title>"
+          curl -fsSI http://localhost:8080/css/styles.css | grep -qi "^content-type: text/css"
+          curl -fsSI http://localhost:8080/js/main.js | grep -qiE "^content-type: (application|text)/javascript"
+          for f in game render ladder puzzles art words; do curl -fsS -o /dev/null "http://localhost:8080/js/$f.js"; done
           curl -fsSI http://localhost:8080/ | grep -qi "^x-content-type-options: nosniff"
           test "$(docker exec leapy id -u)" != "0" || { echo "Container runs as root"; exit 1; }
           echo "Container checks passed"

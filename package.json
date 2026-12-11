@@ -3,14 +3,16 @@
   "version": "1.0.0",
   "description": "Leapy, a word ladder game",
   "scripts": {
-    "build": "node gen.js && node build.js",
-    "test": "node check.js"
+    "start": "npx --yes serve@14 src -l 8080",
+    "test": "node scripts/check.js",
+    "words": "node scripts/generate-words.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "dependencies": {
+  "private": true,
+  "type": "module",
+  "devDependencies": {
     "wordlist-english": "^1.2.1"
-  },
-  "private": true
+  }
 }
